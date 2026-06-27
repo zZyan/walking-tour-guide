@@ -56,6 +56,12 @@
   .info{font-size:12px;color:#42606d;background:#eef5f7;border:1px solid #d9ecea;border-radius:8px;padding:6px 9px;margin-top:8px}
   .optbadge{background:#efe6f5;color:#7a4ea0;border:1px solid #e0cdee;font-size:10px;font-weight:700;border-radius:6px;padding:2px 7px;margin-left:6px;text-transform:uppercase}
   .stop.opt{border-style:dashed}
+  #wx{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:12.5px;line-height:1.4;display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start;min-height:38px}
+  #wx.empty::before{content:"Loading Lisbon weather…";opacity:.8}
+  .wxday{flex:1 1 200px;min-width:200px}
+  .wxday .d{font-weight:700;font-size:13px}
+  .wxday .t{font-size:15px;font-weight:600;margin:2px 0}
+  .wxday .w{font-size:11.5px;opacity:.92}
   /* bottom photo sheet */
   #sheet{position:fixed;left:0;right:0;bottom:0;z-index:999;transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.7,.2,1);
     background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,40,70,.18);border-radius:16px 16px 0 0;padding:12px 14px;max-width:1080px;margin:0 auto}
@@ -76,10 +82,9 @@
 <header>
   <h1>📖 Lisbon Tour Stamp Book</h1>
   <p>Start at Time Out Market, then walk the loop · tap a stop for its photo &amp; story, navigate to it, and stamp it · builds your travel journal as you go</p>
+  <div id="wx" aria-live="polite"></div>
   <div class="bar">
-    <button class="btn btn-p" onclick="startJourney()">▶ Start the journey</button>
     <button class="btn btn-l" onclick="navNext()">🧭 Navigate to next unstamped</button>
-    <button class="btn btn-l" onclick="openFullRoute()">🗺 Full route in Google Maps</button>
     <button class="btn btn-l" onclick="document.getElementById('journal').scrollIntoView({behavior:'smooth'})">📖 Journal</button>
   </div>
 </header>
@@ -471,8 +476,61 @@ async function loadExternal(){
     if(r.ok){ const j=await r.json(); if(Array.isArray(j)&&j.length){ STOPS.length=0; j.forEach(x=>STOPS.push(x)); } }
   }catch(e){ /* keep built-in data */ }
 }
+// ---------- WEATHER (Open-Meteo, no key) ----------
+const WCODES={
+  0:['Clear','☀️'],1:['Mainly clear','🌤'],2:['Partly cloudy','⛅'],3:['Overcast','☁'],
+  45:['Foggy','🌫'],48:['Rime fog','🌫'],51:['Light drizzle','🌦'],53:['Drizzle','🌦'],
+  55:['Heavy drizzle','🌧'],56:['Freezing drizzle','🌧'],57:['Freezing drizzle','🌧'],
+  61:['Light rain','🌦'],63:['Rain','🌧'],65:['Heavy rain','🌧'],66:['Freezing rain','🌧'],
+  67:['Freezing rain','🌧'],71:['Light snow','🌨'],73:['Snow','🌨'],75:['Heavy snow','❄'],
+  77:['Snow grains','🌨'],80:['Rain showers','🌦'],81:['Rain showers','🌧'],82:['Violent showers','⛈'],
+  85:['Snow showers','🌨'],86:['Snow showers','❄'],95:['Thunderstorm','⛈'],
+  96:['Thunderstorm + hail','⛈'],99:['Thunderstorm + hail','⛈']
+};
+function wxDate(d){
+  const dt=new Date(d); const t=dt.getTime();
+  const now=Date.now(); const oneDay=86400000;
+  if(Math.abs(t-Date.now())<oneDay/2) return 'Today';
+  if(Math.abs(t-Date.now())<oneDay*1.5 && t>Date.now()) return 'Tomorrow';
+  return dt.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+function wearHint(code,tmax,tmin,wind){
+  const [label,icon]=WCODES[code]||['—','🌡'];
+  const parts=[];
+  if(tmax>=28) parts.push('Light clothes, hat, sunscreen');
+  else if(tmax>=22) parts.push('Light layers');
+  else if(tmax>=16) parts.push('Light jacket');
+  else if(tmax>=10) parts.push('Jacket + long pants');
+  else if(tmax>=4) parts.push('Warm coat, scarf');
+  else parts.push('Winter coat, gloves');
+  if(code>=51&&code<=67) parts.push('rain jacket or umbrella');
+  if(code>=71&&code<=86) parts.push('waterproof boots');
+  if(code>=95) parts.push('avoid exposed areas');
+  if(wind>=30) parts.push('windbreaker');
+  return {label,icon,wear:parts.join(' · ')};
+}
+async function loadWeather(){
+  const el=document.getElementById('wx'); el.className='empty';
+  try{
+    const lat=38.715, lon=-9.135;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max&timezone=Europe/Lisbon&forecast_days=3`;
+    const r=await fetch(url);
+    if(!r.ok) throw new Error('weather fetch failed');
+    const j=await r.json();
+    const d=j.daily;
+    el.className=''; el.innerHTML='';
+    for(let i=0;i<Math.min(2,d.time.length);i++){
+      const h=wearHint(d.weather_code[i],d.temperature_2m_max[i],d.temperature_2m_min[i],d.wind_speed_10m_max[i]||0);
+      const block=document.createElement('div'); block.className='wxday';
+      block.innerHTML=`<div class="d">${wxDate(d.time[i])}</div><div class="t">${h.icon} ${Math.round(d.temperature_2m_max[i])}° / ${Math.round(d.temperature_2m_min[i])}°C · ${h.label}</div><div class="w">Wear: ${h.wear}</div>`;
+      el.appendChild(block);
+    }
+  }catch(e){
+    el.className=''; el.innerHTML='<div class="wxday"><div class="d">Weather unavailable</div><div class="w">Check forecast before heading out.</div></div>';
+  }
+}
 window.addEventListener('scroll',()=>{ const b=document.getElementById('totop'); if(b) b.style.display = window.scrollY>480?'flex':'none'; if(window.scrollY>200) hideSheet(); });
-(async function boot(){ await loadExternal(); render(); STOPS.forEach(loadPhoto); initMap(); initAI(); })();
+(async function boot(){ await loadExternal(); render(); STOPS.forEach(loadPhoto); initMap(); initAI(); loadWeather(); })();
 </script>
 </body>
 </html>
