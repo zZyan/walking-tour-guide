@@ -1,23 +1,478 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Walking Tour Guide</title>
-  <link rel="stylesheet" href="styles.css" />
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lisbon Tour Stamp Book</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  :root{
+    --ink:#1d2733;--muted:#5b6b7c;--line:#e3e8ee;--bg:#f4f7fa;--card:#fff;
+    --teal:#0f7d77;--teal-d:#0b5b56;--gold:#b8860b;--gold-s:#fbf3df;--rose:#b4475f;--blue:#2f5d8a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.5}
+  header{background:linear-gradient(135deg,#0f7d77,#125e87);color:#fff;padding:18px 16px}
+  header h1{margin:0;font-size:21px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+  .btn{border:0;border-radius:10px;padding:9px 13px;font-size:13.5px;font-weight:600;cursor:pointer}
+  .btn-l{background:rgba(255,255,255,.16);color:#fff;border:1px solid rgba(255,255,255,.35)}
+  .btn-p{background:#fff;color:var(--teal-d)}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:820px){.wrap{grid-template-columns:1fr}}
+  #map{height:380px;border-radius:14px;border:1px solid var(--line);position:sticky;top:12px}
+  @media(max-width:820px){#map{position:static;height:300px}}
+  .progress{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .progress .track{height:10px;background:#e9eef3;border-radius:999px;overflow:hidden;margin-top:8px}
+  .progress .fill{height:100%;background:linear-gradient(90deg,var(--teal),var(--gold));width:0;transition:width .4s}
+  .stop{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:12px;scroll-margin-top:14px}
+  .stop.active{border-color:var(--teal);box-shadow:0 0 0 2px rgba(15,125,119,.18)}
+  .stop.done{opacity:.96}
+  .stop h3{margin:0;font-size:16.5px;display:flex;align-items:center;gap:8px}
+  .num{flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font-size:13px;display:flex;align-items:center;justify-content:center;font-weight:700}
+  .stop.done .num{background:var(--gold)}
+  .tag{font-size:11px;color:var(--muted);margin-left:auto;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .stamp{margin-left:6px;color:var(--gold);font-size:13px;font-weight:700}
+  .facts{font-size:13.5px;color:#39485a;margin:8px 0 0}
+  .facts b{color:var(--ink)}
+  .row{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+  .mini{border:1px solid var(--line);background:#f7fafc;color:var(--ink);border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:600;cursor:pointer}
+  .mini.go{background:var(--teal);color:#fff;border-color:var(--teal)}
+  .mini.st{background:var(--gold-s);border-color:#ecd9a6;color:#7a5b06}
+  .mini.done{background:#eef7ee;border-color:#cfe6cf;color:#2e6b2e}
+  .ans{margin-top:9px;font-size:13px;background:#f4f8f8;border:1px solid #d9ecea;border-radius:10px;padding:10px 11px;display:none;white-space:pre-wrap}
+  .ask{display:flex;gap:6px;margin-top:9px}
+  .ask input{flex:1;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:13px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:12px}
+  .panel h2{margin:0 0 8px;font-size:14px}
+  textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .aistate{font-size:12px;padding:6px 10px;border-radius:8px;margin-top:8px}
+  .ai-on{background:#eef7ee;color:#2e6b2e;border:1px solid #cfe6cf}
+  .ai-off{background:#fdf1e7;color:#8a4b1e;border:1px solid #f0d6bf}
+  .foot{font-size:11.5px;color:var(--muted);text-align:center;padding:8px 16px 30px}
+  a{color:var(--teal)}
+  .cardimg{width:100%;max-height:190px;object-fit:cover;border-radius:10px;margin:8px 0 2px;background:#eef2f6}
+  .info{font-size:12px;color:#42606d;background:#eef5f7;border:1px solid #d9ecea;border-radius:8px;padding:6px 9px;margin-top:8px}
+  .optbadge{background:#efe6f5;color:#7a4ea0;border:1px solid #e0cdee;font-size:10px;font-weight:700;border-radius:6px;padding:2px 7px;margin-left:6px;text-transform:uppercase}
+  .stop.opt{border-style:dashed}
+  /* bottom photo sheet */
+  #sheet{position:fixed;left:0;right:0;bottom:0;z-index:999;transform:translateY(110%);transition:transform .28s cubic-bezier(.2,.7,.2,1);
+    background:#fff;border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(20,40,70,.18);border-radius:16px 16px 0 0;padding:12px 14px;max-width:1080px;margin:0 auto}
+  #sheet.open{transform:translateY(0)}
+  #sheet .sgrid{display:flex;gap:14px;align-items:flex-start}
+  #sheet img{width:160px;height:120px;object-fit:cover;border-radius:12px;flex:0 0 auto;background:#eef2f6}
+  @media(max-width:560px){#sheet img{width:104px;height:84px}}
+  #sheet .sx{position:absolute;right:12px;top:8px;border:0;background:#eef2f6;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:15px}
+  #sheet h4{margin:0 6px 2px 0;font-size:16px}
+  #sheet .stag{font-size:11.5px;color:var(--muted);font-weight:600}
+  #sheet .sintro{font-size:13px;color:#39485a;margin:6px 0 0}
+  #totop{position:fixed;right:18px;bottom:18px;z-index:1000;display:none;align-items:center;justify-content:center;
+    width:46px;height:46px;border-radius:50%;border:0;background:var(--teal);color:#fff;font-size:20px;cursor:pointer;
+    box-shadow:0 4px 14px rgba(15,125,119,.45)}
+</style>
 </head>
 <body>
-  <header>
-    <h1>Walking Tour Guide</h1>
-    <p>Explore the city on foot.</p>
-  </header>
+<header>
+  <h1>📖 Lisbon Tour Stamp Book</h1>
+  <p>Start at Time Out Market, then walk the loop · tap a stop for its photo &amp; story, navigate to it, and stamp it · builds your travel journal as you go</p>
+  <div class="bar">
+    <button class="btn btn-p" onclick="startJourney()">▶ Start the journey</button>
+    <button class="btn btn-l" onclick="navNext()">🧭 Navigate to next unstamped</button>
+    <button class="btn btn-l" onclick="openFullRoute()">🗺 Full route in Google Maps</button>
+    <button class="btn btn-l" onclick="document.getElementById('journal').scrollIntoView({behavior:'smooth'})">📖 Journal</button>
+  </div>
+</header>
 
-  <main id="tours"></main>
+<div class="wrap">
+  <!-- LEFT: map + journal -->
+  <div>
+    <div id="map"></div>
+    <div class="panel" id="journal" style="margin-top:12px">
+      <h2>📖 End-of-day travel journal</h2>
+      <div id="jcount" style="font-size:12.5px;color:var(--muted)">No stamps yet — visit a stop and tap <b>Stamp it</b>.</div>
+      <div class="row">
+        <button class="mini" onclick="genJournal()">Generate journal</button>
+        <button class="mini" onclick="copyEl('jtext')">Copy</button>
+        <button class="mini" onclick="downloadJournal()">Download .md</button>
+        <button class="mini" onclick="copyContext()">Copy full context for any AI</button>
+        <button class="mini" onclick="resetAll()">Reset stamps</button>
+      </div>
+      <textarea id="jtext" style="margin-top:10px" placeholder="Your stamped places will appear here..."></textarea>
+    </div>
+    <div class="panel">
+      <h2>🤖 Ask the guide (no API key)</h2>
+      <div class="ask">
+        <input id="globalq" placeholder="Ask anything about Lisbon or a stop…" onkeydown="if(event.key==='Enter')askGlobal()">
+        <button class="mini go" onclick="askGlobal()">Ask</button>
+      </div>
+      <div class="ans" id="globalans"></div>
+      <div class="aistate" id="aistate">Checking for in-browser AI…</div>
+    </div>
+  </div>
 
-  <footer>
-    <small>&copy; 2026 Walking Tour Guide</small>
-  </footer>
+  <!-- RIGHT: progress + stops -->
+  <div>
+    <div class="progress">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><b>Stamps collected</b><span id="pcount">0 / 0</span></div>
+      <div class="track"><div class="fill" id="pfill"></div></div>
+    </div>
+    <div id="stops"></div>
+  </div>
+</div>
 
-  <script src="app.js"></script>
+<button id="totop" title="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})">↑</button>
+
+<div id="sheet">
+  <button class="sx" onclick="hideSheet()">✕</button>
+  <div class="sgrid">
+    <img id="simg" alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E">
+    <div style="flex:1;min-width:0">
+      <h4 id="sname">—</h4>
+      <div class="stag" id="stag"></div>
+      <div class="sintro" id="sintro"></div>
+      <div style="font-size:11px;color:#8aa0ad;margin-top:6px">Tap the marker or scroll to the card below for actions</div>
+    </div>
+  </div>
+</div>
+
+<div class="foot">
+  Self-contained — works offline except map tiles, photos & Google Maps links. In-browser AI uses Chrome's built-in Prompt API (Gemini Nano) when available; otherwise it answers from the built-in knowledge bank and offers a one-tap handoff to an external AI. Open-source walking tour guide.
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ---------- DATA: consolidated route + knowledge bank ----------
+// Walking loop starting at Time Out Market. Stops 12–13 are OPTIONAL uphill extensions.
+const HOTEL={name:"Start",lat:38.7068,lon:-9.1462};
+const STOPS=[
+ {n:1,name:"Time Out Market Lisboa",tag:"START · ride here · food",lat:38.7068,lon:-9.1462,wiki:"Time Out Market",
+  sig:"The 1892 Mercado da Ribeira reborn as a curated food hall — Lisbon's top chefs and old tascas under one roof.",
+  visit:"Start here: grab a bite, then walk the loop below.",
+  share:"It helped kick off the global 'food hall' craze.",
+  info:"🟢 Open daily ~10:00–24:00 · free entry, pay per stall.",
+  hw:"🎓 HOMEWORK — Michelin scavenger hunt. The market doesn't publish fixed stall numbers online (they rotate), so on arrival find these 2026 Michelin-starred chefs' counters and write down the stall number on the in-market floor map:\n• Henrique Sá Pessoa — ⭐⭐ (Alma). Order: crispy pig bifana or black pork cheeks.\n• Marlene Vieira — ⭐ (Marlene). Order: polvo à lagareiro (octopus).\n• Alexandre Silva — ⭐ (Loco) — historically here; confirm his stall is still in the chefs' wing.\nBonus (legendary, not starred): Miguel Castro e Silva's bacalhau à brás, Manteigaria pastéis de nata, Café de São Bento steak."},
+ {n:2,name:"Eléctrico 28 (Tram 28)",tag:"Tram · ride or watch",lat:38.7094,lon:-9.1369,wiki:"Trams in Lisbon",
+  sig:"The famous yellow heritage tram that screeches through the old hills — a real 1930s Remodelado, not a tourist replica.",
+  visit:"Hop on in Baixa or just watch it rattle past; it threads Sé, Portas do Sol, Graça and Chiado.",
+  share:"Locals still ride it to work — you're sharing a real city tram.",
+  info:"🟢 Daily · €3.30 on board (or 24h pass €7.25). Packed late morning–evening — ride early or board at the Martim Moniz terminus for a seat. (The Bica & Glória funiculars are CLOSED after the Sept 2025 accident.)"},
+ {n:3,name:"Praça do Comércio & Arco da Rua Augusta",tag:"Baixa · ~9 min",lat:38.7077,lon:-9.1366,wiki:"Praça do Comércio",
+  sig:"The royal palace stood here until the 1755 quake + tsunami; rebuilt as Europe's grandest riverfront square.",
+  visit:"Sit on the Cais das Colunas river steps, then walk under the triumphal Arco da Rua Augusta (climb it for a view).",
+  share:"A Portuguese king was assassinated on this square in 1908.",
+  info:"🟢 Square free, always open. Arco da Rua Augusta rooftop: ~€3.50 (free w/ Lisboa Card), daily ~10:00–19:00."},
+ {n:4,name:"Rossio (Praça Dom Pedro IV)",tag:"Baixa · ~10 min",lat:38.7139,lon:-9.1394,wiki:"Rossio",
+  sig:"Lisbon's bustling heart for 700 years — markets, revolts, even bullfights once happened here.",
+  visit:"Hypnotic black-and-white wave-pattern cobbles, baroque fountains, the National Theatre.",
+  share:"That wave pavement later sailed to Copacabana beach in Rio.",
+  info:"🟢 Free public square, always open."},
+ {n:5,name:"Sé de Lisboa (Cathedral)",tag:"Old Town · ~13 min",lat:38.7098,lon:-9.1331,wiki:"Lisbon Cathedral",
+  sig:"Begun in 1147 right after Lisbon was taken from the Moors, and built like a fortress.",
+  visit:"Romanesque rose window; cloister/treasury (small fee). Tram 28 passes the door — the classic photo.",
+  share:"Baby St. Anthony was baptised here.",
+  info:"🟢 Cathedral entry free; cloister & treasury small fee. Sun mornings limited for Mass."},
+ {n:6,name:"Igreja de Santo António",tag:"Old Town · next to Sé",lat:38.7101,lon:-9.1335,wiki:"Church of Saint Anthony of Lisbon",
+  sig:"Built over the birthplace of St. Anthony (1195), patron of lost things and marriages.",
+  visit:"Tiny crypt chapel; June 13 fills the street with a sardine-grilling festa.",
+  share:"Couples still marry en masse on his feast day — he's the city's wingman.",
+  info:"🟢 Church free, open daily; small museum next door."},
+ {n:7,name:"Miradouro das Portas do Sol",tag:"Alfama view · ~18 min (uphill)",lat:38.7119,lon:-9.1296,wiki:"Alfama",
+  sig:"The classic Alfama-to-river postcard, on the site of an old Moorish city gate.",
+  visit:"The eastern high point of the loop — view over red rooftops. Santa Luzia terrace is steps away; Tram 28 stops here.",
+  share:"The statue here is St. Vincent, Lisbon's patron, cradling a boat with two ravens.",
+  info:"🟢 Free viewpoint, always open."},
+ {n:8,name:"Igreja de São Roque",tag:"Bairro Alto · ~10 min",lat:38.7140,lon:-9.1438,wiki:"Church of São Roque",
+  sig:"A plain façade hiding one of the world's richest church interiors.",
+  visit:"The Chapel of St. John the Baptist — built in Rome from gold, lapis and ivory, then shipped to Lisbon.",
+  share:"That single chapel was once called the most expensive in Europe.",
+  info:"🟢 Church free. Museum €2.50 (free Sun until 14:00) · Tue–Sun 10:00–19:00, Mon 13:00–19:00."},
+ {n:9,name:"Miradouro de São Pedro de Alcântara",tag:"Bairro Alto view · ~12 min",lat:38.7155,lon:-9.1444,wiki:"Bairro Alto",
+  sig:"A garden balcony looking across the valley to the castle.",
+  visit:"Tiled benches and a classic castle-and-river view; reach it on foot through Bairro Alto.",
+  share:"One of Lisbon's prettiest formal-garden viewpoints.",
+  info:"🟢 Free viewpoint, always open. ⚠️ The Glória funicular that used to climb here is CLOSED following the Sept 2025 accident — walk up."},
+ {n:10,name:"Largo do Carmo & Carmo Convent",tag:"Chiado · ~9 min",lat:38.7118,lon:-9.1404,wiki:"Carmo Convent",
+  sig:"A jacaranda-shaded square with the roofless Carmo Convent, left open to the sky after 1755 as a memorial.",
+  visit:"Gothic arches framing blue sky; a small archaeology museum inside.",
+  share:"The 1974 Carnation Revolution ended right here — almost no shots fired.",
+  info:"Square free & open. ⚠️ Carmo museum is CLOSED SUNDAYS · €7 · Mon–Sat 10:00–19:00 (summer)."},
+ {n:11,name:"Elevador de Santa Justa",tag:"Baixa · ~7 min",lat:38.7108,lon:-9.1394,wiki:"Santa Justa Lift",
+  sig:"A neo-Gothic iron lift from 1902 that connects low Baixa to high Carmo.",
+  visit:"Admire it from below; the top platform view is reachable FREE from Largo do Carmo (skip the queue).",
+  share:"It was designed by a student of Gustave Eiffel — and it shows.",
+  info:"⚠️ Reported out of service for maintenance (2026) — verify before queuing. Ride normally €5.30 return; top viewpoint free via Carmo side."},
+ {n:12,name:"Miradouro da Senhora do Monte",tag:"OPTIONAL · uphill ~30 min or tuk-tuk",lat:38.7181,lon:-9.1317,wiki:"Graça (Lisbon)",opt:true,
+  sig:"Lisbon's highest viewpoint — castle, river and the 25 de Abril bridge in one sweep.",
+  visit:"Worth the climb (or a short tuk-tuk hop from Portas do Sol) for the best panorama; magic at sunset.",
+  share:"Tradition: touch the chapel stone for luck for expectant mothers.",
+  info:"🟢 Free viewpoint, always open. Steep — consider a tuk-tuk up."},
+ {n:13,name:"Praça Marquês de Pombal",tag:"OPTIONAL · ~22 min up Avenida",lat:38.7250,lon:-9.1500,wiki:"Marquis of Pombal Square",opt:true,
+  sig:"The grand roundabout crowning Avenida da Liberdade — the Marquis who rebuilt Lisbon after 1755 stands atop the column.",
+  visit:"Pair it with a stroll down leafy Avenida da Liberdade (luxury shopping) and Parque Eduardo VII behind it.",
+  share:"He's shown with a lion — a symbol of his iron-fisted power.",
+  info:"🟢 Free roundabout/monument (view from the edges; centre is a traffic circle)."}
+];
+
+// ---------- STATE (localStorage, guarded) ----------
+let visited={}, qa=[], seen={};
+try{ visited=JSON.parse(localStorage.getItem('lx_stamps')||'{}'); }catch(e){ visited={}; }
+try{ qa=JSON.parse(localStorage.getItem('lx_qa')||'[]'); }catch(e){ qa=[]; }
+try{ seen=JSON.parse(localStorage.getItem('lx_seen')||'{}'); }catch(e){ seen={}; }
+function save(){ try{ localStorage.setItem('lx_stamps',JSON.stringify(visited)); localStorage.setItem('lx_qa',JSON.stringify(qa)); localStorage.setItem('lx_seen',JSON.stringify(seen)); }catch(e){} }
+// Context the AI should always carry: where we've been + what we've asked.
+function nameOf(n){ const s=STOPS.find(x=>x.n==n); return s?s.name:('#'+n); }
+function contextBlock(){
+  const stamped=Object.keys(visited).map(nameOf);
+  const looked=Object.keys(seen).filter(n=>!visited[n]).map(nameOf);
+  let c='';
+  if(stamped.length) c+=`Places already visited/stamped today: ${stamped.join(', ')}. `;
+  if(looked.length) c+=`Also checked out (not stamped): ${looked.join(', ')}. `;
+  if(qa.length){ const recent=qa.slice(-6).map(x=>`[${nameOf(x.stop)}] ${x.q}`); c+=`Earlier questions the traveler asked (most recent last): ${recent.join(' | ')}. `; }
+  if(c) c='Trip memory so far — '+c+'Use it to avoid repeating yourself and to connect the dots.';
+  return c;
+}
+function markSeen(n){ if(!seen[n]){ seen[n]=Date.now(); save(); } }
+
+// ---------- RENDER ----------
+const stopsEl=document.getElementById('stops');
+function render(){
+  stopsEl.innerHTML='';
+  STOPS.forEach(s=>{
+    const done=!!visited[s.n];
+    const d=document.createElement('div');
+    d.className='stop'+(done?' done':'')+(s.opt?' opt':''); d.id='stop'+s.n;
+    d.innerHTML=`
+      <h3><span class="num">${s.n}</span> ${s.name} ${s.opt?'<span class="optbadge">optional</span>':''} ${done?'<span class="stamp">✓ stamped</span>':''}<span class="tag">${s.tag}</span></h3>
+      <img class="cardimg" id="cimg${s.n}" alt="" ${photoMap[s.n]?`src="${photoMap[s.n]}"`:''} style="${photoMap[s.n]?'':'display:none'}">
+      <div class="facts"><b>Why it matters:</b> ${s.sig}<br><b>Don't miss:</b> ${s.visit}<br><b>Worth sharing:</b> ${s.share}</div>
+      ${s.info?`<div class="info">${s.info}</div>`:''}
+      ${s.hw?`<div style="margin-top:9px;background:var(--gold-s);border:1px solid #ecd9a6;border-radius:10px;padding:10px 11px;font-size:12.5px;white-space:pre-wrap;color:#5a4406">${s.hw}</div>`:''}
+      <div class="row">
+        <button class="mini" onclick="focusOnMap(${s.n})">📍 Show on map</button>
+        <button class="mini go" onclick="navTo(${s.n})">🧭 Navigate here</button>
+        <button class="mini ${done?'done':'st'}" onclick="stamp(${s.n})">${done?'✓ Stamped — undo':'🏷 Stamp it'}</button>
+        <button class="mini" onclick="askStop(${s.n})">🤖 Ask about this</button>
+      </div>
+      <div class="ask"><input id="q${s.n}" placeholder="Your question about ${s.name}…" onkeydown="if(event.key==='Enter')askStop(${s.n})"><button class="mini go" onclick="askStop(${s.n})">Ask</button></div>
+      <div class="ans" id="ans${s.n}"></div>`;
+    stopsEl.appendChild(d);
+  });
+  updateProgress();
+}
+function updateProgress(){
+  const c=Object.keys(visited).length;
+  document.getElementById('pcount').textContent=c+' / '+STOPS.length;
+  document.getElementById('pfill').style.width=(c/STOPS.length*100)+'%';
+  const jc=document.getElementById('jcount');
+  jc.innerHTML = c? `<b>${c}</b> place${c>1?'s':''} stamped today.` : 'No stamps yet — visit a stop and tap <b>Stamp it</b>.';
+}
+
+// ---------- NAVIGATION (Google Maps, no key) ----------
+function gmapsUrl(dest,origin){
+  let u='https://www.google.com/maps/dir/?api=1&destination='+dest.lat+','+dest.lon+'&travelmode=driving';
+  if(origin) u+='&origin='+origin.lat+','+origin.lon;
+  return u;
+}
+function navTo(n){
+  const s=STOPS.find(x=>x.n===n);
+  // origin = current geolocation if allowed, else previous stop, else hotel
+  if(navigator.geolocation){
+    navigator.geolocation.getCurrentPosition(
+      p=>window.open(gmapsUrl(s,{lat:p.coords.latitude,lon:p.coords.longitude}),'_blank'),
+      ()=>window.open(gmapsUrl(s,prevStop(n)),'_blank'),
+      {timeout:4000});
+  } else { window.open(gmapsUrl(s,prevStop(n)),'_blank'); }
+}
+function prevStop(n){ const i=STOPS.findIndex(x=>x.n===n); return i>0?STOPS[i-1]:HOTEL; }
+function navNext(){
+  const next=STOPS.find(s=>!visited[s.n]);
+  if(!next){ alert('All stops stamped! 🎉 Generate your journal below.'); return; }
+  document.getElementById('stop'+next.n).scrollIntoView({behavior:'smooth',block:'center'});
+  setActive(next.n); navTo(next.n);
+}
+function openFullRoute(){
+  const pts=STOPS.map(s=>s.lat+','+s.lon);
+  // Google Maps dir supports origin/destination + waypoints in the path form
+  const url='https://www.google.com/maps/dir/'+pts.join('/');
+  window.open(url,'_blank');
+}
+function setActive(n){ document.querySelectorAll('.stop').forEach(e=>e.classList.remove('active')); const el=document.getElementById('stop'+n); if(el)el.classList.add('active'); }
+function startJourney(){ const first=STOPS.find(s=>!visited[s.n])||STOPS[0]; setActive(first.n); document.getElementById('stop'+first.n).scrollIntoView({behavior:'smooth',block:'center'}); }
+
+// ---------- STAMPING ----------
+function stamp(n){
+  if(visited[n]){ delete visited[n]; }
+  else { visited[n]={t:new Date().toISOString()}; }
+  save(); render();
+  if(visited[n]){ const next=STOPS.find(s=>!visited[s.n]); if(next) setActive(next.n); }
+}
+
+// ---------- JOURNAL ----------
+function stampedOrdered(){
+  return Object.keys(visited).map(n=>({s:STOPS.find(x=>x.n==n),t:visited[n].t}))
+    .sort((a,b)=>new Date(a.t)-new Date(b.t));
+}
+function genJournal(){
+  const list=stampedOrdered();
+  if(!list.length){ document.getElementById('jtext').value='No stamps yet. Tap "Stamp it" on the places you visit.'; return; }
+  const day=new Date(list[0].t).toLocaleDateString(undefined,{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  let md=`# Lisbon Tuk-Tuk Day — ${day}\n\nPlaces stamped (in order visited):\n\n`;
+  list.forEach((it,i)=>{
+    const time=new Date(it.t).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'});
+    md+=`${i+1}. **${it.s.name}** — ${time}\n   - ${it.s.sig}\n   - Worth sharing: ${it.s.share}\n`;
+  });
+  md+=`\n_${list.length} of ${STOPS.length} stops · generated by Lisbon Tuk-Tuk Passport._\n`;
+  document.getElementById('jtext').value=md;
+}
+function downloadJournal(){
+  genJournal();
+  const blob=new Blob([document.getElementById('jtext').value],{type:'text/markdown'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='lisbon-tuktuk-journal.md'; a.click();
+}
+function copyEl(id){ const t=document.getElementById(id); t.select(); document.execCommand('copy'); }
+function copyContext(){
+  let ctx='LISBON TUK-TUK KNOWLEDGE BANK (paste into any AI):\n\n';
+  STOPS.forEach(s=>{ctx+=`${s.n}. ${s.name} [${s.lat},${s.lon}] — ${s.sig} Don't miss: ${s.visit} Shareable: ${s.share}\n`;});
+  const list=stampedOrdered();
+  if(list.length){ ctx+='\nVISITED TODAY: '+list.map(x=>x.s.name).join(' → ')+'\n'; }
+  if(qa.length){ ctx+='\nQUESTIONS ASKED TODAY:\n'+qa.map(x=>`- [${nameOf(x.stop)}] ${x.q}`).join('\n')+'\n'; }
+  const t=document.getElementById('jtext'); t.value=ctx; t.select(); document.execCommand('copy');
+  alert('Knowledge bank + your visits copied — paste into ChatGPT, Claude, or your journal.');
+}
+function resetAll(){ if(confirm('Clear all stamps, questions and history?')){ visited={}; qa=[]; seen={}; save(); render(); document.getElementById('jtext').value=''; } }
+
+// ---------- IN-BROWSER AI (no API key) ----------
+let aiSession=null, aiReady=false;
+async function initAI(){
+  const el=document.getElementById('aistate');
+  try{
+    const sys="You are a witty, concise Lisbon tuk-tuk guide. Answer in 2-4 sentences, fun and accurate.";
+    if('LanguageModel' in window){
+      const av=await LanguageModel.availability();
+      if(av==='available'||av==='downloadable'||av==='downloading'){
+        aiSession=await LanguageModel.create({initialPrompts:[{role:'system',content:sys}]});
+        aiReady=true;
+      }
+    } else if(window.ai&&window.ai.languageModel){
+      const cap=await window.ai.languageModel.capabilities();
+      if(cap.available!=='no'){ aiSession=await window.ai.languageModel.create({systemPrompt:sys}); aiReady=true; }
+    }
+  }catch(e){ aiReady=false; }
+  if(aiReady){ el.className='aistate ai-on'; el.innerHTML='✅ In-browser AI ready (Chrome Gemini Nano) — answers run locally, no key, no internet needed for Q&A.'; }
+  else { el.className='aistate ai-off'; el.innerHTML="ℹ️ No in-browser AI on this device. You'll still get built-in facts, plus a one-tap handoff to ChatGPT/Claude. (Enable Chrome's Prompt API in Chrome 138+ for fully local answers.)"; }
+}
+async function aiAnswer(prompt){
+  if(aiReady&&aiSession){ try{ return await aiSession.prompt(prompt); }catch(e){} }
+  return null;
+}
+function handoff(q){
+  const u='https://chat.openai.com/?q='+encodeURIComponent(q);
+  return ` <a href="${u}" target="_blank">Open in ChatGPT ↗</a>`;
+}
+function recordQ(stop,q){ if(q){ qa.push({stop,q,t:Date.now()}); save(); } }
+async function askStop(n){
+  const s=STOPS.find(x=>x.n===n); markSeen(n);
+  const q=(document.getElementById('q'+n).value||'').trim();
+  const ans=document.getElementById('ans'+n); ans.style.display='block'; ans.textContent='Thinking…';
+  recordQ(n,q);
+  const ctx=`Current stop: ${s.name}. Facts: ${s.sig} ${s.visit} ${s.share}`;
+  const mem=contextBlock();
+  const prompt=`${mem}\n\n${ctx}\n\nVisitor asks: ${q||'Tell me the single most fun thing about this place.'}`;
+  const a=await aiAnswer(prompt);
+  if(a){ ans.textContent=a; }
+  else {
+    ans.innerHTML=`<b>${s.name}:</b> ${s.sig} ${s.visit} <i>${s.share}</i>`+
+      (q?('<br><span style="color:#8a4b1e">For a deeper answer (with your trip context):</span>'+handoff(mem+'\n\n'+q+' (about '+s.name+', Lisbon)')):'');
+  }
+}
+async function askGlobal(){
+  const q=(document.getElementById('globalq').value||'').trim(); if(!q)return;
+  const ans=document.getElementById('globalans'); ans.style.display='block'; ans.textContent='Thinking…';
+  recordQ(0,q);
+  const bank=STOPS.map(s=>s.name+': '+s.sig).join(' | ');
+  const a=await aiAnswer(`${contextBlock()}\n\nLisbon stops: ${bank}\n\nVisitor asks: ${q}`);
+  if(a){ ans.textContent=a; }
+  else { ans.innerHTML='No local AI here — try the built-in facts above, or'+handoff(contextBlock()+'\n\n'+q+' (Lisbon walking tour)'); }
+}
+
+// ---------- PHOTOS (Wikipedia via JSONP — no API key, works cross-origin incl. file://) ----------
+const photoMap={}; let currentSheet=null;
+function loadPhoto(s){
+  if(!s||!s.wiki||photoMap[s.n]!==undefined) return;
+  photoMap[s.n]=null; // mark requested
+  const cb='wpcb_'+s.n+'_'+Math.floor(Math.random()*1e6);
+  window[cb]=function(data){
+    try{
+      const pages=data&&data.query&&data.query.pages;
+      const k=pages&&Object.keys(pages)[0];
+      const src=k&&pages[k].thumbnail&&pages[k].thumbnail.source;
+      if(src){ photoMap[s.n]=src;
+        const ci=document.getElementById('cimg'+s.n); if(ci){ ci.src=src; ci.style.display='block'; }
+        if(currentSheet===s.n){ const img=document.getElementById('simg'); img.src=src; img.style.visibility='visible'; } }
+    }catch(e){}
+    try{ delete window[cb]; }catch(e){}
+  };
+  const u='https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=640&redirects=1&titles='+encodeURIComponent(s.wiki)+'&callback='+cb;
+  const sc=document.createElement('script'); sc.async=true; sc.src=u; sc.onerror=function(){ try{delete window[cb];}catch(e){} }; document.head.appendChild(sc);
+}
+// Lightweight hover preview (photo + short intro, no buttons) — shown only from the map.
+function showSheet(n){
+  const s=STOPS.find(x=>x.n===n); if(!s) return; markSeen(n); currentSheet=n;
+  document.getElementById('sname').textContent=s.n+'. '+s.name;
+  document.getElementById('stag').textContent=s.tag;
+  document.getElementById('sintro').textContent=s.sig;
+  const img=document.getElementById('simg');
+  if(photoMap[n]){ img.src=photoMap[n]; img.style.visibility='visible'; } else { img.style.visibility='hidden'; loadPhoto(s); }
+  document.getElementById('sheet').classList.add('open');
+}
+function hideSheet(){ document.getElementById('sheet').classList.remove('open'); currentSheet=null; }
+
+// ---------- MAP (Leaflet + OSM, no key) ----------
+let MAP=null; const MARKERS={};
+function initMap(){
+  try{
+    MAP=L.map('map').setView([38.715,-9.145],14);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(MAP);
+    const line=[];
+    STOPS.forEach(s=>{
+      if(!s.opt) line.push([s.lat,s.lon]); // route line skips optional extensions
+      const col=s.opt?'#7a4ea0':'#0f7d77';
+      const ic=L.divIcon({className:'',html:`<div style="background:${col};color:#fff;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 12px sans-serif;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.4)">${s.n}</div>`,iconSize:[24,24],iconAnchor:[12,12]});
+      const m=L.marker([s.lat,s.lon],{icon:ic}).addTo(MAP)
+        .on('mouseover',()=>showSheet(s.n))
+        .on('mouseout',hideSheet)
+        .on('click',()=>{hideSheet();document.getElementById('stop'+s.n).scrollIntoView({behavior:'smooth',block:'center'});setActive(s.n);})
+        .bindPopup(`<b>${s.n}. ${s.name}</b><br>${s.tag}`);
+      MARKERS[s.n]=m;
+    });
+    L.polyline(line,{color:'#b4475f',weight:3,opacity:.6,dashArray:'6 6'}).addTo(MAP);
+    MAP.fitBounds(L.latLngBounds([[HOTEL.lat,HOTEL.lon],...STOPS.map(s=>[s.lat,s.lon])]).pad(0.10));
+  }catch(e){ document.getElementById('map').innerHTML='<div style="padding:20px;font-size:13px;color:#5b6b7c">Map needs internet for tiles. Navigation buttons still work via Google Maps.</div>'; }
+}
+// One-click: center the map on a stop and scroll the map into view.
+function focusOnMap(n){
+  const s=STOPS.find(x=>x.n===n); if(!s||!MAP) return;
+  document.getElementById('map').scrollIntoView({behavior:'smooth',block:'center'});
+  setTimeout(()=>{ MAP.invalidateSize(); MAP.setView([s.lat,s.lon],16,{animate:true}); if(MARKERS[n]) MARKERS[n].openPopup(); },350);
+  setActive(n);
+}
+
+// ---------- RUNTIME CONTENT UPDATES (no redeploy needed) ----------
+// Edit content live by hosting a stops.json next to this file, or pass ?data=<url>.
+// The page fetches it on load and overrides the built-in STOPS — so you can update
+// facts, homework, or the whole route without touching this HTML.
+let STOPS_LIVE=STOPS;
+async function loadExternal(){
+  try{
+    const url=new URLSearchParams(location.search).get('data')||'stops.json';
+    const r=await fetch(url,{cache:'no-store'});
+    if(r.ok){ const j=await r.json(); if(Array.isArray(j)&&j.length){ STOPS.length=0; j.forEach(x=>STOPS.push(x)); } }
+  }catch(e){ /* keep built-in data */ }
+}
+window.addEventListener('scroll',()=>{ const b=document.getElementById('totop'); if(b) b.style.display = window.scrollY>480?'flex':'none'; if(window.scrollY>200) hideSheet(); });
+(async function boot(){ await loadExternal(); render(); STOPS.forEach(loadPhoto); initMap(); initAI(); })();
+</script>
 </body>
 </html>
